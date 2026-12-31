@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Export Sketchspace workspace</title>
+<h1>Export Sketchspace workspace</h1>
+<p>Download the projects and drawings saved in this browser profile.</p>
+<button id="export">Download workspace backup</button>
+<p role="status" id="status"></p>
+<script>
+document.getElementById('export').onclick = () => {
+  const status = document.getElementById('status');
+  const request = indexedDB.open('sketchspace-local');
+  request.onupgradeneeded = () => request.transaction.abort();
+  request.onerror = () => { status.textContent = 'No workspace database was found in this browser profile.'; };
+  request.onsuccess = () => {
+    const db = request.result;
+    const transaction = db.transaction('workspace');
+    transaction.oncomplete = () => db.close();
+    const read = transaction.objectStore('workspace').get('current');
+    read.onerror = () => { status.textContent = 'The saved workspace could not be read.'; };
+    read.onsuccess = () => {
+      const workspace = read.result;
+      if (!workspace || !Array.isArray(workspace.designs)) {
+        status.textContent = 'No saved Sketchspace workspace was found.';
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([JSON.stringify({ ...workspace, workspaceFolderConnected: false })], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'sketchspace-workspace.backup.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = 'Exported ' + workspace.projects.length + ' projects and ' + workspace.designs.length + ' designs.';
+    };
+  };
+};
+</script>
+</html>
